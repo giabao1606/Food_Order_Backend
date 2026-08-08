@@ -17,7 +17,7 @@ const createComplaint = async (req, res) => {
         const branchId = orders[0].branch_id;
 
         const [result] = await db.query(
-            'INSERT INTO complaints (user_id, order_id, branch_id, complaint_text, user_note, image_evidence, status, created_at) VALUES (?, ?, ?, ?, ?, ?, "PENDING", NOW())',
+            "INSERT INTO complaints (user_id, order_id, branch_id, complaint_text, user_note, image_evidence, status, created_at) VALUES (?, ?, ?, ?, ?, ?, 'PENDING', NOW())",
             [userId, order_id, branchId, reason, note || null, image_evidence || null]
         );
 
