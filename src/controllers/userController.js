@@ -119,7 +119,7 @@ const createStaff = async (req, res) => {
             finalBranchId = branch_id;
         }
         await db.query(
-            'INSERT INTO users (email, password_hash, full_name, role, branch_id, is_active, auth_provider) VALUES (?, ?, ?, ?, ?, 1, "LOCAL")', 
+            'INSERT INTO users (email, password_hash, full_name, role, branch_id, is_active, auth_provider) VALUES (?, ?, ?, ?, ?, 1, \'LOCAL\')', 
             [trimmedEmail, hashedPassword, full_name, role.toUpperCase(), finalBranchId]
         );
 
