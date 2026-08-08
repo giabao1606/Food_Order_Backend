@@ -17,7 +17,7 @@ const startCampaignCron = () => {
             if (campaignsToStart.length > 0) {
                 console.log(`[Campaign Cron] Kích hoạt ${campaignsToStart.length} campaign.`);
                 for (const camp of campaignsToStart) {
-                    await conn.query('UPDATE campaigns SET status = "RUNNING" WHERE id = ?', [camp.id]);
+                    await conn.query("UPDATE campaigns SET status = 'RUNNING' WHERE id = ?", [camp.id]);
                     
                     // Lấy notification text
                     const [notifItems] = await conn.query(`
@@ -78,7 +78,7 @@ const startCampaignCron = () => {
             if (campaignsToEnd.length > 0) {
                 console.log(`[Campaign Cron] Kết thúc ${campaignsToEnd.length} campaign.`);
                 for (const camp of campaignsToEnd) {
-                    await conn.query('UPDATE campaigns SET status = "COMPLETED" WHERE id = ?', [camp.id]);
+                    await conn.query("UPDATE campaigns SET status = 'COMPLETED' WHERE id = ?", [camp.id]);
 
                     // Ẩn Banner
                     await conn.query(`

@@ -27,7 +27,7 @@ const startOrderCron = () => {
                     const userId = order.user_id;
 
                     // Hủy đơn
-                    await conn.query('UPDATE orders SET status = "CANCELLED", cancelled_by = "SYSTEM", cancel_reason = "Quá hạn thanh toán 15 phút" WHERE id = ?', [orderId]);
+                    await conn.query("UPDATE orders SET status = 'CANCELLED', cancelled_by = 'SYSTEM', cancel_reason = 'Quá hạn thanh toán 15 phút' WHERE id = ?", [orderId]);
 
                     // Hoàn voucher nếu có
                     if (order.voucher_id) {

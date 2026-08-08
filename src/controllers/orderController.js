@@ -390,13 +390,13 @@ const vnpayReturn = async (req, res) => {
 
             if (responseCode === '00') {
                 if (orders[0].payment_method === 'VNPAY_DEPOSIT') {
-                    await db.query('UPDATE orders SET deposit_status = "PAID", vnpay_trans_date = ? WHERE id = ?', [transDate, orderId]);
+                    await db.query("UPDATE orders SET deposit_status = 'PAID', vnpay_trans_date = ? WHERE id = ?", [transDate, orderId]);
                     // Nếu deposit = total_amount thì payment_status cũng thành PAID (đặt bàn không món)
-                    await db.query('UPDATE orders SET payment_status = "PAID" WHERE id = ? AND deposit_amount >= total_amount', [orderId]);
+                    await db.query("UPDATE orders SET payment_status = 'PAID' WHERE id = ? AND deposit_amount >= total_amount", [orderId]);
                 } else {
-                    await db.query('UPDATE orders SET payment_status = "PAID", vnpay_trans_date = ? WHERE id = ?', [transDate, orderId]);
+                    await db.query("UPDATE orders SET payment_status = 'PAID', vnpay_trans_date = ? WHERE id = ?", [transDate, orderId]);
                     // Nếu thanh toán toàn bộ (VNPAY) thì deposit_status cũng mặc nhiên được xem là PAID
-                    await db.query('UPDATE orders SET deposit_status = "PAID" WHERE id = ? AND order_type = "DINE_IN"', [orderId]);
+                    await db.query("UPDATE orders SET deposit_status = 'PAID' WHERE id = ? AND order_type = 'DINE_IN'", [orderId]);
                 }
 
                 // Thành công: Xóa giỏ hàng của user
@@ -415,7 +415,8 @@ const vnpayReturn = async (req, res) => {
             return res.status(400).json({ success: false, message: 'Chữ ký không hợp lệ' });
         }
     } catch (error) {
-        res.status(500).json({ success: false, message: 'Lỗi server' });
+        console.error("Lỗi vnpayReturn:", error);
+        res.status(500).json({ success: false, message: 'Lỗi server: ' + (error.message || error) });
     }
 };
 
@@ -710,11 +711,11 @@ const cancelOrder = async (req, res) => {
         if (order.order_type === 'DINE_IN') {
             if (order.payment_method === 'VNPAY_DEPOSIT') {
                 if (isLateCancellation) {
-                    await conn.query('UPDATE orders SET deposit_status = "FORFEITED" WHERE id = ?', [id]);
+                    await conn.query("UPDATE orders SET deposit_status = 'FORFEITED' WHERE id = ?", [id]);
                 } else {
                     const refundResult = await refundVNPay(id, depositAmount, order.vnpay_trans_date);
                     if (refundResult.vnp_ResponseCode !== '00') throw new Error('Lỗi hoàn tiền cọc VNPAY: ' + refundResult.vnp_Message);
-                    await conn.query('UPDATE orders SET deposit_status = "REFUNDED", payment_status = "REFUNDED" WHERE id = ?', [id]);
+                    await conn.query("UPDATE orders SET deposit_status = 'REFUNDED', payment_status = 'REFUNDED' WHERE id = ?", [id]);
                 }
             } else if (order.payment_method === 'VNPAY' && order.payment_status === 'PAID') {
                 if (isLateCancellation) {
@@ -723,18 +724,18 @@ const cancelOrder = async (req, res) => {
                         const refundResult = await refundVNPay(id, refundAmount, order.vnpay_trans_date, '03'); // Partial
                         if (refundResult.vnp_ResponseCode !== '00') throw new Error('Lỗi hoàn tiền VNPAY: ' + refundResult.vnp_Message);
                     }
-                    await conn.query('UPDATE orders SET deposit_status = "FORFEITED", payment_status = "REFUNDED" WHERE id = ?', [id]);
+                    await conn.query("UPDATE orders SET deposit_status = 'FORFEITED', payment_status = 'REFUNDED' WHERE id = ?", [id]);
                 } else {
                     const refundResult = await refundVNPay(id, order.total_amount, order.vnpay_trans_date);
                     if (refundResult.vnp_ResponseCode !== '00') throw new Error('Lỗi hoàn tiền VNPAY: ' + refundResult.vnp_Message);
-                    await conn.query('UPDATE orders SET deposit_status = "REFUNDED", payment_status = "REFUNDED" WHERE id = ?', [id]);
+                    await conn.query("UPDATE orders SET deposit_status = 'REFUNDED', payment_status = 'REFUNDED' WHERE id = ?", [id]);
                 }
             }
         } else {
             if (order.payment_method === 'VNPAY' && order.payment_status === 'PAID') {
                 const refundResult = await refundVNPay(id, order.total_amount, order.vnpay_trans_date);
                 if (refundResult.vnp_ResponseCode !== '00') throw new Error('Lỗi hoàn tiền VNPAY: ' + refundResult.vnp_Message);
-                await conn.query('UPDATE orders SET payment_status = "REFUNDED" WHERE id = ?', [id]);
+                await conn.query("UPDATE orders SET payment_status = 'REFUNDED' WHERE id = ?", [id]);
             }
         }
 
@@ -799,11 +800,11 @@ const cancelOrderAdmin = async (req, res) => {
         if (order.order_type === 'DINE_IN') {
             if (order.payment_method === 'VNPAY_DEPOSIT') {
                 if (isLateCancellation) {
-                    await conn.query('UPDATE orders SET deposit_status = "FORFEITED" WHERE id = ?', [id]);
+                    await conn.query("UPDATE orders SET deposit_status = 'FORFEITED' WHERE id = ?", [id]);
                 } else {
                     const refundResult = await refundVNPay(id, depositAmount, order.vnpay_trans_date);
                     if (refundResult.vnp_ResponseCode !== '00') throw new Error('Lỗi hoàn tiền cọc VNPAY: ' + refundResult.vnp_Message);
-                    await conn.query('UPDATE orders SET deposit_status = "REFUNDED", payment_status = "REFUNDED" WHERE id = ?', [id]);
+                    await conn.query("UPDATE orders SET deposit_status = 'REFUNDED', payment_status = 'REFUNDED' WHERE id = ?", [id]);
                 }
             } else if (order.payment_method === 'VNPAY' && order.payment_status === 'PAID') {
                 if (isLateCancellation) {
@@ -812,18 +813,18 @@ const cancelOrderAdmin = async (req, res) => {
                         const refundResult = await refundVNPay(id, refundAmount, order.vnpay_trans_date, '03'); // Partial
                         if (refundResult.vnp_ResponseCode !== '00') throw new Error('Lỗi hoàn tiền VNPAY: ' + refundResult.vnp_Message);
                     }
-                    await conn.query('UPDATE orders SET deposit_status = "FORFEITED", payment_status = "REFUNDED" WHERE id = ?', [id]);
+                    await conn.query("UPDATE orders SET deposit_status = 'FORFEITED', payment_status = 'REFUNDED' WHERE id = ?", [id]);
                 } else {
                     const refundResult = await refundVNPay(id, order.total_amount, order.vnpay_trans_date);
                     if (refundResult.vnp_ResponseCode !== '00') throw new Error('Lỗi hoàn tiền VNPAY: ' + refundResult.vnp_Message);
-                    await conn.query('UPDATE orders SET deposit_status = "REFUNDED", payment_status = "REFUNDED" WHERE id = ?', [id]);
+                    await conn.query("UPDATE orders SET deposit_status = 'REFUNDED', payment_status = 'REFUNDED' WHERE id = ?", [id]);
                 }
             }
         } else {
             if (order.payment_method === 'VNPAY' && order.payment_status === 'PAID') {
                 const refundResult = await refundVNPay(id, order.total_amount, order.vnpay_trans_date);
                 if (refundResult.vnp_ResponseCode !== '00') throw new Error('Lỗi hoàn tiền VNPAY: ' + refundResult.vnp_Message);
-                await conn.query('UPDATE orders SET payment_status = "REFUNDED" WHERE id = ?', [id]);
+                await conn.query("UPDATE orders SET payment_status = 'REFUNDED' WHERE id = ?", [id]);
             }
         }
 
