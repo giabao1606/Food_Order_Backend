@@ -15,4 +15,9 @@ const pool = mysql.createPool({
     dateStrings: true
 });
 
+// Đảm bảo mọi kết nối đều sử dụng múi giờ Việt Nam
+pool.on('connection', function (connection) {
+    connection.query('SET time_zone = "+07:00";');
+});
+
 module.exports = pool;

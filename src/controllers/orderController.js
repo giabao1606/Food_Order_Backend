@@ -424,18 +424,15 @@ const retryPayment = async (req, res) => {
     try {
         const orderId = req.params.id;
         const userId = req.user.id;
-        const [orders] = await db.query('SELECT * FROM orders WHERE id = ? AND user_id = ?', [orderId, userId]);
+        const [orders] = await db.query('SELECT *, TIMESTAMPDIFF(MINUTE, created_at, NOW()) as diffMinutes FROM orders WHERE id = ? AND user_id = ?', [orderId, userId]);
         if (orders.length === 0) return res.status(404).json({ success: false, message: 'Không tìm thấy đơn hàng' });
         const order = orders[0];
         
         if (order.status !== 'PENDING') return res.status(400).json({ success: false, message: 'Không thể thanh toán lại đơn hàng này.' });
         if (order.payment_status === 'PAID' || order.deposit_status === 'PAID') return res.status(400).json({ success: false, message: 'Đơn hàng đã được thanh toán.' });
         
-        // Check 15 minutes limit
-        const orderTime = new Date(order.created_at).getTime();
-        const now = new Date().getTime();
-        const diffMinutes = (now - orderTime) / (1000 * 60);
-        if (diffMinutes > 15) {
+        // Check 15 minutes limit using Database time (avoids UTC vs Local JS parsing mismatches)
+        if (order.diffMinutes > 15) {
             return res.status(400).json({ success: false, message: 'Đơn hàng đã quá hạn 15 phút, vui lòng đặt lại đơn mới.' });
         }
         
