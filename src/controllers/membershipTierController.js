@@ -17,23 +17,18 @@ exports.getAllTiers = async (req, res) => {
 // Cập nhật cấu hình bậc thăng hạng
 exports.updateTiers = async (req, res) => {
     const { tiers } = req.body;
-    // tiers is expected to be an array of objects: [{ tier: 'BRONZE', min_spent: 500000, point_multiplier: 0.01 }, ...]
-
     if (!Array.isArray(tiers)) {
         return res.status(400).json({ success: false, message: 'Dữ liệu không hợp lệ' });
     }
-
     const conn = await db.getConnection();
     try {
         await conn.beginTransaction();
-
         for (const t of tiers) {
             await conn.query(
                 'UPDATE membership_tiers_config SET name = ?, min_spent = ?, point_multiplier = ?, color = ? WHERE tier = ?',
                 [t.name || t.tier, t.min_spent || 0, t.point_multiplier || 0, t.color || '#006a6a', t.tier]
             );
         }
-
         await conn.commit();
         res.json({ success: true, message: 'Cập nhật cấu hình bậc thăng hạng thành công!' });
     } catch (error) {
@@ -69,12 +64,10 @@ exports.deleteTier = async (req, res) => {
     if (tier === 'NONE') return res.status(400).json({ success: false, message: 'Không thể xóa hạng mặc định NONE' });
 
     try {
-        // Kiểm tra xem có user nào đang ở hạng này không
         const [users] = await db.query('SELECT id FROM users WHERE member_tier = ? LIMIT 1', [tier]);
         if (users.length > 0) {
             return res.status(400).json({ success: false, message: 'Không thể xóa do đang có khách hàng thuộc hạng này!' });
         }
-
         await db.query('DELETE FROM membership_tiers_config WHERE tier = ?', [tier]);
         res.json({ success: true, message: 'Xóa hạng thành công!' });
     } catch (error) {

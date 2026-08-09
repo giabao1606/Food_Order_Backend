@@ -21,22 +21,18 @@ exports.getFoodRecipe = async (req, res) => {
 // Thêm 1 định lượng nguyên liệu mới
 exports.addRecipe = async (req, res) => {
     const { food_id, ingredient_id, quantity_required } = req.body; 
-
     try {
-        // Kiểm tra xem nguyên liệu này đã có trong món chưa bằng khóa kép
         const [existing] = await db.query(
             'SELECT * FROM recipes WHERE food_id = ? AND ingredient_id = ?', 
             [food_id, ingredient_id]
         );
 
         if (existing.length > 0) {
-            // Nếu có rồi thì Update
             await db.query(
                 `UPDATE recipes SET quantity_required = ? WHERE food_id = ? AND ingredient_id = ?`,
                 [quantity_required, food_id, ingredient_id]
             );
         } else {
-            // Chưa có thì Insert
             await db.query(
                 `INSERT INTO recipes (food_id, ingredient_id, quantity_required) VALUES (?, ?, ?)`,
                 [food_id, ingredient_id, quantity_required]

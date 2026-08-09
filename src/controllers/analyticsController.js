@@ -10,12 +10,6 @@ const getOverview = async (req, res) => {
             whereClause += ' AND branch_id = ?';
             params.push(branch_id);
         }
-        
-        // For today, we query `orders`. For past, we query `daily_statistics`
-        // But for simplicity of this overview, we can sum `daily_statistics` 
-        // AND add today's live data.
-        
-        // Let's just query everything from daily_statistics and live data
         let statsQuery = `
             SELECT 
                 SUM(total_revenue) as total_revenue,

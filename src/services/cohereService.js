@@ -24,13 +24,12 @@ async function callCohere(prompt, maxTokens = 300, temperature = 0.4) {
             });
 
             const cohereRes = await Promise.race([cohereCall, timeoutPromise]);
-            // Cohere v2 response format
             return cohereRes.data.message.content[0].text.trim();
         } catch (err) {
             console.error(`[Cohere Service] Lần thử ${attempt} thất bại:`, err.response?.data || err.message);
             lastErr = err;
             if (err.response && err.response.status === 402) {
-                break; // Không retry nếu lỗi thiếu tiền
+                break;
             }
             if (attempt < 3) {
                 await new Promise(r => setTimeout(r, 2000));

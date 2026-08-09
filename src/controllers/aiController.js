@@ -88,18 +88,13 @@ exports.chatWithAI = async (req, res) => {
     }
 
     try {
-        // Lấy setting AI
         const [settings] = await db.query('SELECT is_active, system_prompt FROM ai_settings WHERE id = 1');
         const aiSetting = settings[0];
         if (!aiSetting || !aiSetting.is_active) {
             return res.status(403).json({ success: false, message: 'Tính năng Trợ lý AI hiện đang bị vô hiệu hóa bởi Quản trị viên.' });
         }
-
-        // BƯỚC 1: Phân loại Intent
         const { intent, keyword } = await classifyIntent(message);
         console.log(`[AI Chat] Intent: ${intent} | Keyword: ${keyword}`);
-
-        // BƯỚC 2: RAG - Truy xuất dữ liệu theo Intent
         let contextString = '';
         if (intent === 'FOOD') {
             const foods = await searchFoods(keyword);
@@ -115,19 +110,15 @@ exports.chatWithAI = async (req, res) => {
         } else {
             contextString = `Không có dữ liệu đặc thù. Hãy trả lời bình thường.`;
         }
-
-        // BƯỚC 3: Ghép Prompt siêu gọn nhẹ
         const systemPrompt = `${aiSetting.system_prompt || 'Bạn là Trợ lý AI của nhà hàng "Food Order".'}
-Nguyên tắc trả lời:
-1. Chỉ dựa vào [DỮ LIỆU CONTEXT] bên dưới để trả lời. Không bịa đặt giá tiền hay món ăn.
-2. Trả lời thân thiện, ngắn gọn, dùng emoji.
-3. Nếu Context báo "Không tìm thấy", hãy khéo léo báo cho khách biết.
+            Nguyên tắc trả lời:
+            1. Chỉ dựa vào [DỮ LIỆU CONTEXT] bên dưới để trả lời. Không bịa đặt giá tiền hay món ăn.
+            2. Trả lời thân thiện, ngắn gọn, dùng emoji.
+            3. Nếu Context báo "Không tìm thấy", hãy khéo léo báo cho khách biết.
 
-[DỮ LIỆU CONTEXT]
-${contextString}
-[KẾT THÚC CONTEXT]`;
-
-        // Chuẩn bị lịch sử chat cho OpenRouter
+            [DỮ LIỆU CONTEXT]
+            ${contextString}
+            [KẾT THÚC CONTEXT]`;
         const messages = [
             { role: 'system', content: systemPrompt }
         ];
@@ -139,7 +130,6 @@ ${contextString}
         });
         messages.push({ role: 'user', content: message });
 
-        // BƯỚC 4: Gọi Groq sinh câu trả lời
         const groqKey = process.env.GROQ_API_KEY;
         if (!groqKey) {
             return res.status(500).json({ success: false, message: 'Chưa cấu hình GROQ_API_KEY' });
@@ -159,7 +149,6 @@ ${contextString}
 
         const responseText = groqRes.data.choices[0].message.content;
 
-        // Ghi log
         const userId = req.user ? req.user.id : null;
         try {
             await db.query(
@@ -176,7 +165,6 @@ ${contextString}
     }
 };
 
-// Cache trong bộ nhớ để tránh gọi API quá nhiều (vượt Quota Free Tier)
 let recommendationsCache = {
     timeContext: null,
     data: null,
@@ -261,7 +249,6 @@ exports.getSmartRecommendations = async (req, res) => {
             }
         } catch (apiError) {
             console.error('Lỗi gọi OpenRouter API, trả về danh sách fallback:', apiError.message);
-            // Fallback: Lấy 3 món ăn bán chạy hoặc ngẫu nhiên từ DB
             const [fallbackFoods] = await db.query(`SELECT id, name, base_price as price, image_url, description FROM foods WHERE is_active_global = 'Available' ORDER BY RAND() LIMIT 3`);
             const fallbackData = fallbackFoods.map(f => ({
                 ...f,
@@ -320,9 +307,6 @@ exports.getAILogs = async (req, res) => {
     }
 };
 
-// =====================================================================
-// FEED AI MODULE — Auto Reply + Moderator
-// =====================================================================
 
 const ESCALATE_KEYWORDS = [
     'tính tiền sai', 'hoàn tiền', 'bị trừ tiền', 'mất tiền',
@@ -362,8 +346,6 @@ async function sendTelegramAlert(message) {
 }
 
 
-
-// Helper: quick rule-based pre-check before calling Gemini
 function quickModerationCheck(content) {
     const lower = content.toLowerCase();
     for (const p of SPAM_PATTERNS) { if (p.test(content)) return 'SPAM'; }
@@ -372,9 +354,6 @@ function quickModerationCheck(content) {
     return null;
 }
 
-// ─────────────────────────────────────────────
-// AI MODERATOR
-// ─────────────────────────────────────────────
 exports.moderateComment = async (commentId, content) => {
     try {
         // Step 1: Quick rule-based check
@@ -385,20 +364,20 @@ exports.moderateComment = async (commentId, content) => {
         // Step 2: If not caught by rules, ask Gemini
         if (!quickResult) {
             const prompt = `Là một chuyên gia kiểm duyệt nội dung mạng xã hội cho nhà hàng, hãy phân loại bình luận sau. 
-CHỈ TRẢ VỀ ĐÚNG 1 TỪ duy nhất trong danh sách sau (không giải thích): POSITIVE, NEUTRAL, NEGATIVE, COMPLAINT, SPAM, OFFENSIVE.
+                CHỈ TRẢ VỀ ĐÚNG 1 TỪ duy nhất trong danh sách sau (không giải thích): POSITIVE, NEUTRAL, NEGATIVE, COMPLAINT, SPAM, OFFENSIVE.
 
-Bình luận: "${content}"
+                Bình luận: "${content}"
 
-Quy tắc phân loại:
-- POSITIVE: Khen ngợi, hài lòng, ngon, tuyệt vời, thái độ tốt.
-- NEGATIVE: Chê bai, không ngon, dở, tệ, thái độ kém, phàn nàn nhẹ, thất vọng.
-- COMPLAINT: Khiếu nại nghiêm trọng, đòi hoàn tiền, báo cáo ngộ độc, sai đơn hàng, thiếu món.
-- SPAM: Quảng cáo, bán hàng, link lạ, spam ký tự.
-- OFFENSIVE: Chửi thề, nói bậy, thô tục, xúc phạm danh dự.
-- NEUTRAL: Câu hỏi thông thường, bình luận trung lập không rõ cảm xúc, tag bạn bè.
+                Quy tắc phân loại:
+                - POSITIVE: Khen ngợi, hài lòng, ngon, tuyệt vời, thái độ tốt.
+                - NEGATIVE: Chê bai, không ngon, dở, tệ, thái độ kém, phàn nàn nhẹ, thất vọng.
+                - COMPLAINT: Khiếu nại nghiêm trọng, đòi hoàn tiền, báo cáo ngộ độc, sai đơn hàng, thiếu món.
+                - SPAM: Quảng cáo, bán hàng, link lạ, spam ký tự.
+                - OFFENSIVE: Chửi thề, nói bậy, thô tục, xúc phạm danh dự.
+                - NEUTRAL: Câu hỏi thông thường, bình luận trung lập không rõ cảm xúc, tag bạn bè.
 
-Lưu ý: Bất kỳ lời chê bai nào về đồ ăn hoặc dịch vụ (dù rất ngắn như "dở", "tệ") ĐỀU PHẢI được xếp vào NEGATIVE.
-Chỉ trả về đúng 1 từ duy nhất.`;
+                Lưu ý: Bất kỳ lời chê bai nào về đồ ăn hoặc dịch vụ (dù rất ngắn như "dở", "tệ") ĐỀU PHẢI được xếp vào NEGATIVE.
+                Chỉ trả về đúng 1 từ duy nhất.`;
             const cohereResult = await callCohere(prompt, 20);
             if (cohereResult) {
                 const validSentiments = ['POSITIVE', 'NEUTRAL', 'NEGATIVE', 'COMPLAINT', 'SPAM', 'OFFENSIVE'];
@@ -427,14 +406,11 @@ Chỉ trả về đúng 1 từ duy nhất.`;
         } else if (sentiment === 'POSITIVE') {
             priority = 'LOW';
         }
-
-        // Update comment
         await db.query(
             `UPDATE post_comments SET sentiment = ?, ai_confidence = ?, is_hidden = ?, hidden_reason = ?, hidden_by_ai = ? WHERE id = ?`,
             [sentiment, confidence, isHidden ? 1 : 0, hiddenReason, hiddenByAi ? 1 : 0, commentId]
         );
 
-        // Create escalation for COMPLAINT, NEGATIVE, OFFENSIVE (needs admin review)
         if (['COMPLAINT', 'NEGATIVE', 'OFFENSIVE'].includes(sentiment)) {
             const [cmt] = await db.query('SELECT post_id FROM post_comments WHERE id = ?', [commentId]);
             if (cmt.length > 0) {
@@ -445,8 +421,6 @@ Chỉ trả về đúng 1 từ duy nhất.`;
                     `INSERT INTO ai_escalations (post_id, comment_id, reason, priority, ai_confidence, suggested_reply) VALUES (?, ?, ?, ?, ?, ?)`,
                     [cmt[0].post_id, commentId, sentiment, priority, confidence, suggestedReply]
                 );
-                
-                // Báo cáo qua Telegram
                 sendTelegramAlert(`⚠️ <b>BÌNH LUẬN TIÊU CỰC (${sentiment})</b> ⚠️\n\n<b>Mức độ:</b> ${priority}\n<b>Nội dung:</b> "${content}"\n\n<i>Vui lòng vào hệ thống kiểm duyệt ngay!</i>`);
             }
         }
@@ -458,9 +432,6 @@ Chỉ trả về đúng 1 từ duy nhất.`;
     }
 };
 
-// ─────────────────────────────────────────────
-// AI AUTO REPLY
-// ─────────────────────────────────────────────
 const FAQ_MAP = [
     { keys: ['giờ mở cửa', 'mấy giờ mở', 'giờ hoạt động', 'mấy giờ đóng', 'giờ đóng cửa'], answer: 'Nhà hàng chúng tôi hoạt động từ 7:00 sáng đến 22:00 tối mỗi ngày (kể cả cuối tuần và ngày lễ) 🕖' },
     { keys: ['địa chỉ', 'ở đâu', 'tìm ở đâu', 'chi nhánh nào'], answer: 'Bạn có thể xem danh sách tất cả chi nhánh trong mục "Chọn chi nhánh" trên ứng dụng của chúng tôi 📍' },
@@ -474,9 +445,7 @@ const FAQ_MAP = [
 
 exports.autoReplyComment = async (postId, commentId, commentContent, moderationResult) => {
     try {
-        // Skip if moderation already escalated or hidden
         if (moderationResult && (moderationResult.isHidden || moderationResult.sentiment === 'COMPLAINT')) {
-            // For complaints, post the closing-frame reply
             if (moderationResult.sentiment === 'COMPLAINT') {
                 const closingReply = 'Cảm ơn bạn đã phản ánh. Vấn đề này cần nhân viên kiểm tra cụ thể. Chúng tôi đã chuyển yêu cầu đến bộ phận chăm sóc khách hàng và sẽ phản hồi trong thời gian sớm nhất 🙏';
                 const [replyResult] = await db.query(
@@ -493,8 +462,6 @@ exports.autoReplyComment = async (postId, commentId, commentContent, moderationR
         }
 
         const lower = commentContent.toLowerCase();
-
-        // Level 1 — FAQ
         for (const faq of FAQ_MAP) {
             if (faq.keys.some(k => lower.includes(k))) {
                 await new Promise(r => setTimeout(r, 2500)); // natural delay
@@ -511,7 +478,6 @@ exports.autoReplyComment = async (postId, commentId, commentContent, moderationR
             }
         }
 
-        // Level 2 — Context-aware reply using post content
         const [posts] = await db.query(
             `SELECT p.title, p.content, p.type, u.full_name as author_name FROM posts p LEFT JOIN users u ON p.author_id = u.id WHERE p.id = ?`,
             [postId]
@@ -525,29 +491,28 @@ exports.autoReplyComment = async (postId, commentId, commentContent, moderationR
         const campaignList = context.campaigns.map(c => `${c.name} (Giảm ${c.discount_percent || 0}%): ${c.description || ''}`).join('; ');
 
         const classifyPrompt = `Bình luận sau có liên quan trực tiếp đến nội dung bài viết không? 
-Bài viết: "${post.title} — ${post.content?.substring(0, 300)}"
-Bình luận: "${commentContent}"
-Chỉ trả về "YES" hoặc "NO".`;
-        
+            Bài viết: "${post.title} — ${post.content?.substring(0, 300)}"
+            Bình luận: "${commentContent}"
+            Chỉ trả về "YES" hoặc "NO".`;
         const isRelevant = await callCohere(classifyPrompt, 10);
         if (!isRelevant || isRelevant.toUpperCase().trim() !== 'YES') return;
 
         const replyPrompt = `Bạn là Trợ lý AI của nhà hàng. Hãy trả lời bình luận của khách hàng dựa trên thông tin sau.
 
-Bài viết: "${post.title}"
-Nội dung bài viết: ${post.content?.substring(0, 500)}
+            Bài viết: "${post.title}"
+            Nội dung bài viết: ${post.content?.substring(0, 500)}
 
-Thực đơn hiện có: ${foodList || 'Đang cập nhật'}
-Voucher hiện có: ${voucherList || 'Không có'}
-Chiến dịch / Ưu đãi ĐANG DIỄN RA: ${campaignList || 'Không có'}
+            Thực đơn hiện có: ${foodList || 'Đang cập nhật'}
+            Voucher hiện có: ${voucherList || 'Không có'}
+            Chiến dịch / Ưu đãi ĐANG DIỄN RA: ${campaignList || 'Không có'}
 
-Bình luận của khách: "${commentContent}"
+            Bình luận của khách: "${commentContent}"
 
-Quy tắc:
-- Trả lời ngắn gọn, thân thiện, tối đa 3 câu
-- Sử dụng 1-2 emoji phù hợp  
-- Nếu KHÔNG chắc chắn thông tin, đừng đoán mò, hãy trả lời: "Bạn vui lòng liên hệ nhân viên để được hỗ trợ thêm nhé!"
-- Trả lời bằng tiếng Việt`;
+            Quy tắc:
+            - Trả lời ngắn gọn, thân thiện, tối đa 3 câu
+            - Sử dụng 1-2 emoji phù hợp  
+            - Nếu KHÔNG chắc chắn thông tin, đừng đoán mò, hãy trả lời: "Bạn vui lòng liên hệ nhân viên để được hỗ trợ thêm nhé!"
+            - Trả lời bằng tiếng Việt`;
 
         const aiReply = await callCohere(replyPrompt, 200);
         if (!aiReply || aiReply.length < 10) return;
@@ -572,9 +537,6 @@ Quy tắc:
     }
 };
 
-// ─────────────────────────────────────────────
-// ESCALATION MANAGEMENT (Admin routes)
-// ─────────────────────────────────────────────
 exports.getEscalations = async (req, res) => {
     try {
         const { status = 'PENDING', page = 1, limit = 20 } = req.query;
@@ -664,9 +626,6 @@ exports.getSentimentStats = async (req, res) => {
     }
 };
 
-// =====================================================================
-// CHATBOT ACTION — Đặt món & Đặt bàn qua Chat
-// =====================================================================
 
 const getMenuForChat = async () => {
     try {
@@ -821,59 +780,59 @@ exports.chatAction = async (req, res) => {
 
         const systemPrompt = `${aiSetting.system_prompt || 'Bạn là Trợ lý AI của nhà hàng.'}
 
-BẠN CÓ KHẢ NĂNG:
-1. Đặt món (ORDER): thu thập món, số lượng, size (nếu có), ăn kèm/topping (nếu có), ghi chú, hình thức (PICKUP=tại quầy/DELIVERY=giao về). Nếu DELIVERY thì BẮT BUỘC hỏi địa chỉ giao hàng và lưu vào "address".
-2. Đặt bàn (RESERVATION): thu thập ngày giờ, số khách, tên, SĐT, ghi chú. Sau đó hỏi có muốn đặt món trước không.
+            BẠN CÓ KHẢ NĂNG:
+            1. Đặt món (ORDER): thu thập món, số lượng, size (nếu có), ăn kèm/topping (nếu có), ghi chú, hình thức (PICKUP=tại quầy/DELIVERY=giao về). Nếu DELIVERY thì BẮT BUỘC hỏi địa chỉ giao hàng và lưu vào "address".
+            2. Đặt bàn (RESERVATION): thu thập ngày giờ, số khách, tên, SĐT, ghi chú. Sau đó hỏi có muốn đặt món trước không.
 
-TRẠNG THÁI HIỆN TẠI: "${stage}"
-orderDraft hiện tại: ${JSON.stringify(orderDraft)}
-reservationDraft hiện tại: ${JSON.stringify(reservationDraft)}
+            TRẠNG THÁI HIỆN TẠI: "${stage}"
+            orderDraft hiện tại: ${JSON.stringify(orderDraft)}
+            reservationDraft hiện tại: ${JSON.stringify(reservationDraft)}
 
-THỰC ĐƠN (mỗi món gạch đầu dòng kèm size và ăn kèm):
-${menuText}
+            THỰC ĐƠN (mỗi món gạch đầu dòng kèm size và ăn kèm):
+            ${menuText}
 
-CHI NHÁNH:
-${branchText}
+            CHI NHÁNH:
+            ${branchText}
 
-USER: ${userInfoStr}
+            USER: ${userInfoStr}
 
-PHẢI trả về JSON hợp lệ (không markdown):
-{
-  "reply": "Tin nhắn tiếng Việt thân thiện với emoji",
-  "stateUpdate": {
-    "stage": "IDLE|ORDER_COLLECTING|ORDER_CONFIRMING|RESERVATION_COLLECTING|RESERVATION_CONFIRMING",
-    "orderDraft": {
-      "items": [
-        {"food_id":999,"name":"Tên món A","price":50000,"quantity":1,"size":"Size lớn","size_id":10,"size_price_add":20000,"toppings_selected":[{"name":"Topping B","price":5000,"quantity":1}],"note":"ít cay"}
-      ],
-      "note":"", "order_type":"PICKUP|DELIVERY", "branch_id":1, "address":"", "customer_name":"", "phone":""
-    },
-    "reservationDraft": { "date_time":"ISO string", "guests":2, "customer_name":"", "phone":"", "note":"", "branch_id":1, "pre_order_items":[] }
-  },
-  "action": "NONE|REQUEST_LOGIN|SHOW_DATETIME_PICKER|CONFIRM_ORDER|CONFIRM_RESERVATION",
-  "readyToExecute": false
-}
+            PHẢI trả về JSON hợp lệ (không markdown):
+            {
+            "reply": "Tin nhắn tiếng Việt thân thiện với emoji",
+            "stateUpdate": {
+                "stage": "IDLE|ORDER_COLLECTING|ORDER_CONFIRMING|RESERVATION_COLLECTING|RESERVATION_CONFIRMING",
+                "orderDraft": {
+                "items": [
+                    {"food_id":999,"name":"Tên món A","price":50000,"quantity":1,"size":"Size lớn","size_id":10,"size_price_add":20000,"toppings_selected":[{"name":"Topping B","price":5000,"quantity":1}],"note":"ít cay"}
+                ],
+                "note":"", "order_type":"PICKUP|DELIVERY", "branch_id":1, "address":"", "customer_name":"", "phone":""
+                },
+                "reservationDraft": { "date_time":"ISO string", "guests":2, "customer_name":"", "phone":"", "note":"", "branch_id":1, "pre_order_items":[] }
+            },
+            "action": "NONE|REQUEST_LOGIN|SHOW_DATETIME_PICKER|CONFIRM_ORDER|CONFIRM_RESERVATION",
+            "readyToExecute": false
+            }
 
-QUY TẮC:
-- NẾU LÀ ĐẶT MÓN ĂN: (1) Món ăn, số lượng, size, topping -> (2) Hình thức nhận hàng (Giao hàng/Nhận tại quầy) -> (3) Liệt kê và yêu cầu chọn Chi nhánh -> (4) Xác nhận lại tổng đơn. Không hỏi chi nhánh trước khi khách chọn món.
-- NẾU LÀ ĐẶT BÀN: (1) Thời gian, số khách -> (2) Liệt kê và yêu cầu chọn Chi nhánh -> (3) Hỏi khách có muốn đặt trước món ăn không -> (4) Xác nhận tổng thể.
-- Quy tắc lấy chi nhánh (Không được rút gọn hay bỏ qua): Mỗi khi chọn chi nhánh, không chỉ hỏi "Bạn muốn chọn chi nhánh nào" mà thiếu danh sách: 
-    "Chúng tôi có các chi nhánh sau:
-    ${branchText}
-    Bạn muốn phục vụ tại chi nhánh nào ạ?"
-- TUYỆT ĐỐI lấy giá gốc (price), giá size (size_price_add) và giá ăn kèm từ THỰC ĐƠN. Không được bịa giá hay tự tính sai.
-- Tự động điền orderDraft/reservationDraft với thông tin USER (Tên, SĐT, Địa chỉ). Nếu là giao hàng (DELIVERY), HỎI LẠI khách xem có muốn giao đến địa chỉ hiện tại không. NẾU LÀ ĐẶT BÀN HOẶC NHẬN TẠI QUẦY: TUYỆT ĐỐI KHÔNG HỎI địa chỉ hay giao hàng hay phương thức nhận hàng.
-- BẤT KỂ là giao hàng (DELIVERY), lấy tại quầy (PICKUP) hay đặt bàn (RESERVATION): BẮT BUỘC liệt kê danh sách chi nhánh và hỏi khách muốn phục vụ từ chi nhánh nào, sau đó lưu ID vào "branch_id".
-- CHÚ Ý: "date_time" trong reservationDraft BẮT BUỘC phải là chuẩn ISO 8601 (VD: 2026-07-21T15:30). TUYỆT ĐỐI KHÔNG DÙNG ĐỊNH DẠNG TEXT (VD: 15:30 Thứ Ba...).
-- Khi khách chọn món có size/ăn kèm: hiển thị danh sách các option theo gạch đầu dòng, hỏi khách muốn chọn gì không (không bắt buộc).
-- "size_id" lấy từ ID size trong thực đơn. "toppings_selected" là mảng object {name, price, quantity} — KHÔNG phải mảng string.
-- Giá thực tế mỗi món = price + size_price_add + tổng(toppings_selected.price * quantity). Khi confirm đơn, liệt kê lại chi tiết: [Tên món] ([Giá gốc] + [Giá size] + [Giá ăn kèm]) x [Số lượng] = [Thành tiền].
-- readyToExecute=true CHỈ KHI khách XÁC NHẬN rõ ràng ("ok","đúng","xác nhận","đặt đi") VÀ đủ thông tin (kể cả chi nhánh).
-- Chưa đăng nhập muốn đặt: action="REQUEST_LOGIN", readyToExecute=false.
-- Cần chọn thời gian đặt bàn: action="SHOW_DATETIME_PICKER".
-- Hỏi từng bước, không hỏi dồn.
-- Luôn liệt kê lại đơn hàng chi tiết (tên, size, ăn kèm, số lượng, đơn giá, tổng) trước khi readyToExecute=true.
-- Nếu muốn sửa đơn: cập nhật orderDraft/reservationDraft phù hợp.`;
+            QUY TẮC:
+            - NẾU LÀ ĐẶT MÓN ĂN: (1) Món ăn, số lượng, size, topping -> (2) Hình thức nhận hàng (Giao hàng/Nhận tại quầy) -> (3) Liệt kê và yêu cầu chọn Chi nhánh -> (4) Xác nhận lại tổng đơn. Không hỏi chi nhánh trước khi khách chọn món.
+            - NẾU LÀ ĐẶT BÀN: (1) Thời gian, số khách -> (2) Liệt kê và yêu cầu chọn Chi nhánh -> (3) Hỏi khách có muốn đặt trước món ăn không -> (4) Xác nhận tổng thể.
+            - Quy tắc lấy chi nhánh (Không được rút gọn hay bỏ qua): Mỗi khi chọn chi nhánh, không chỉ hỏi "Bạn muốn chọn chi nhánh nào" mà thiếu danh sách: 
+                "Chúng tôi có các chi nhánh sau:
+                ${branchText}
+                Bạn muốn phục vụ tại chi nhánh nào ạ?"
+            - TUYỆT ĐỐI lấy giá gốc (price), giá size (size_price_add) và giá ăn kèm từ THỰC ĐƠN. Không được bịa giá hay tự tính sai.
+            - Tự động điền orderDraft/reservationDraft với thông tin USER (Tên, SĐT, Địa chỉ). Nếu là giao hàng (DELIVERY), HỎI LẠI khách xem có muốn giao đến địa chỉ hiện tại không. NẾU LÀ ĐẶT BÀN HOẶC NHẬN TẠI QUẦY: TUYỆT ĐỐI KHÔNG HỎI địa chỉ hay giao hàng hay phương thức nhận hàng.
+            - BẤT KỂ là giao hàng (DELIVERY), lấy tại quầy (PICKUP) hay đặt bàn (RESERVATION): BẮT BUỘC liệt kê danh sách chi nhánh và hỏi khách muốn phục vụ từ chi nhánh nào, sau đó lưu ID vào "branch_id".
+            - CHÚ Ý: "date_time" trong reservationDraft BẮT BUỘC phải là chuẩn ISO 8601 (VD: 2026-07-21T15:30). TUYỆT ĐỐI KHÔNG DÙNG ĐỊNH DẠNG TEXT (VD: 15:30 Thứ Ba...).
+            - Khi khách chọn món có size/ăn kèm: hiển thị danh sách các option theo gạch đầu dòng, hỏi khách muốn chọn gì không (không bắt buộc).
+            - "size_id" lấy từ ID size trong thực đơn. "toppings_selected" là mảng object {name, price, quantity} — KHÔNG phải mảng string.
+            - Giá thực tế mỗi món = price + size_price_add + tổng(toppings_selected.price * quantity). Khi confirm đơn, liệt kê lại chi tiết: [Tên món] ([Giá gốc] + [Giá size] + [Giá ăn kèm]) x [Số lượng] = [Thành tiền].
+            - readyToExecute=true CHỈ KHI khách XÁC NHẬN rõ ràng ("ok","đúng","xác nhận","đặt đi") VÀ đủ thông tin (kể cả chi nhánh).
+            - Chưa đăng nhập muốn đặt: action="REQUEST_LOGIN", readyToExecute=false.
+            - Cần chọn thời gian đặt bàn: action="SHOW_DATETIME_PICKER".
+            - Hỏi từng bước, không hỏi dồn.
+            - Luôn liệt kê lại đơn hàng chi tiết (tên, size, ăn kèm, số lượng, đơn giá, tổng) trước khi readyToExecute=true.
+            - Nếu muốn sửa đơn: cập nhật orderDraft/reservationDraft phù hợp.`;
 
         const userMsg = selectedDateTime
             ? (message ? `${message} (Khách chọn thời gian: ${selectedDateTime})` : `Thời gian đặt bàn: ${selectedDateTime}`)

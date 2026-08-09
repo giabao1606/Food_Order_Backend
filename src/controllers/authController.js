@@ -122,25 +122,16 @@ const forgotPassword = async (req, res) => {
     try {
         const { email } = req.body;
         if (!email) return res.status(400).json({ success: false, message: 'Vui lòng nhập email!' });
-
-        // 1. Kiểm tra email có tồn tại trong hệ thống không
         const [users] = await db.query('SELECT * FROM users WHERE email = ?', [email]);
         if (users.length === 0) {
             return res.status(404).json({ success: false, message: 'Không tìm thấy tài khoản với email này!' });
         }
-
-        // 2. Tạo Token ngẫu nhiên
         const token = crypto.randomBytes(32).toString('hex');
-
-        // 3. Lưu Token vào Database (Hạn sử dụng 15 phút)
-        // Dùng ON DUPLICATE KEY UPDATE để ghi đè nếu user bấm gửi lại nhiều lần
         await db.query(`
             INSERT INTO password_resets (email, token, expires_at) 
             VALUES (?, ?, DATE_ADD(NOW(), INTERVAL 15 MINUTE))
             ON DUPLICATE KEY UPDATE token = ?, expires_at = DATE_ADD(NOW(), INTERVAL 15 MINUTE)
         `, [email, token, token]);
-
-        // 4. Cấu hình gửi Email
         const transporter = nodemailer.createTransport({
             service: 'gmail',
             auth: {
@@ -148,8 +139,6 @@ const forgotPassword = async (req, res) => {
                 pass: process.env.EMAIL_PASS
             }
         });
-
-        // Link reset trỏ về giao diện React của bạn
         const resetUrl = `${process.env.CLIENT_URL}/reset-password?token=${token}&email=${encodeURIComponent(email)}`;
 
         const mailOptions = {
@@ -197,16 +186,10 @@ const resetPassword = async (req, res) => {
         if (resetRecord.length === 0) {
             return res.status(400).json({ success: false, message: 'Đường dẫn khôi phục đã hết hạn hoặc không hợp lệ!' });
         }
-
-        // 2. Hash mật khẩu mới
         const salt = await bcrypt.genSalt(10);
         const hashedPassword = await bcrypt.hash(newPassword, salt);
-
-        // 3. Cập nhật mật khẩu vào bảng users
         await db.query('UPDATE users SET password_hash = ? WHERE email = ?', [hashedPassword, email]);
-        // 4. Xóa token đã sử dụng
         await db.query('DELETE FROM password_resets WHERE email = ?', [email]);
-
         res.status(200).json({ success: true, message: 'Đặt lại mật khẩu thành công! Vui lòng đăng nhập lại.' });
 
     } catch (error) {

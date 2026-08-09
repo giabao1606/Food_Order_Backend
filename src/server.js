@@ -16,7 +16,7 @@ app.use(helmet());
 
 const apiLimiter = rateLimit({
     windowMs: 1 * 60 * 1000, // Khung thời gian: 1 phút
-    max: 100, // Giới hạn tối đa 100 requests / 1 phút / 1 địa chỉ IP
+    max: 100, // Giới hạn tối đa 100 requests/phút/địa chỉ IP
     message: { success: false, message: "Hệ thống đang nhận quá nhiều yêu cầu. Vui lòng thử lại sau ít phút!" }
 });
 app.use('/api/', apiLimiter);

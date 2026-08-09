@@ -102,8 +102,6 @@ const resolveComplaint = async (req, res) => {
         if (checkComplaint.length === 0) throw new Error('Không tìm thấy khiếu nại.');
         
         const complaint = checkComplaint[0];
-
-        // Manager không được xử lý khiếu nại của chi nhánh khác
         if (role === 'MANAGER' && complaint.branch_id !== managerBranchId) {
             throw new Error('Bạn không có quyền can thiệp khiếu nại ở chi nhánh khác!');
         }

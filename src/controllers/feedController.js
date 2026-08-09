@@ -1,9 +1,7 @@
 const db = require('../config/db');
 const aiController = require('./aiController');
 
-// Helper function to award points
 const awardPoints = async (userId, action, pointsToAward, referenceType, referenceId, connection) => {
-    // Check if user already got rewarded for this exact action on this item
     const [existingLog] = await connection.query(`
         SELECT id FROM user_points_log 
         WHERE user_id = ? AND action = ? AND reference_type = ? AND reference_id = ?
@@ -11,7 +9,6 @@ const awardPoints = async (userId, action, pointsToAward, referenceType, referen
     
     if (existingLog.length > 0) return 0;
 
-    // Check points earned today from feed actions
     const [rows] = await connection.query(`
         SELECT IFNULL(SUM(points_earned), 0) as total_today 
         FROM user_points_log 
@@ -41,7 +38,6 @@ const awardPoints = async (userId, action, pointsToAward, referenceType, referen
 
 // ================= USER APIs =================
 
-// GET /api/feed
 exports.getFeed = async (req, res) => {
     try {
         const userId = req.user ? req.user.id : null;
@@ -49,7 +45,6 @@ exports.getFeed = async (req, res) => {
         const limit = parseInt(req.query.limit) || 10;
         const offset = (page - 1) * limit;
 
-        // Fetch posts
         const [posts] = await db.query(`
             SELECT p.*, u.full_name as author_name,
             (SELECT COUNT(*) FROM post_likes pl WHERE pl.post_id = p.id) as like_count,
@@ -62,7 +57,6 @@ exports.getFeed = async (req, res) => {
             LIMIT ? OFFSET ?
         `, userId ? [userId, limit, offset] : [limit, offset]);
 
-        // Fetch tags for these posts
         if (posts.length > 0) {
             const postIds = posts.map(p => p.id);
             const [tags] = await db.query(`SELECT * FROM post_tags WHERE post_id IN (?)`, [postIds]);
@@ -80,7 +74,6 @@ exports.getFeed = async (req, res) => {
     }
 };
 
-// POST /api/feed/:id/like
 exports.toggleLike = async (req, res) => {
     const connection = await db.getConnection();
     try {
@@ -114,7 +107,6 @@ exports.toggleLike = async (req, res) => {
     }
 };
 
-// POST /api/feed/:id/comment
 exports.addComment = async (req, res) => {
     const connection = await db.getConnection();
     try {
@@ -138,8 +130,6 @@ exports.addComment = async (req, res) => {
         }
 
         await connection.commit();
-        
-        // Fetch new comment info
         const [newComments] = await db.query(`
             SELECT c.*, u.full_name as user_name 
             FROM post_comments c 
@@ -148,8 +138,6 @@ exports.addComment = async (req, res) => {
         `, [result.insertId]);
 
         res.json({ success: true, comment: newComments[0], pointsEarned });
-
-        // Trigger AI moderation + auto reply asynchronously (non-blocking)
         if (newComments[0]) {
             const commentId = result.insertId;
             const commentContent = content.trim();
@@ -176,7 +164,6 @@ exports.addComment = async (req, res) => {
     }
 };
 
-// GET /api/feed/:id/comments
 exports.getComments = async (req, res) => {
     try {
         const postId = req.params.id;
@@ -188,8 +175,6 @@ exports.getComments = async (req, res) => {
             WHERE c.post_id = ? ${isAdmin ? '' : 'AND c.is_hidden = 0'}
             ORDER BY c.created_at ASC
         `, [postId]);
-        
-        // Organize into tree
         const commentMap = {};
         const rootComments = [];
         
@@ -213,15 +198,12 @@ exports.getComments = async (req, res) => {
     }
 };
 
-// POST /api/feed/:id/share
 exports.sharePost = async (req, res) => {
     const connection = await db.getConnection();
     try {
         await connection.beginTransaction();
         const userId = req.user.id;
         const postId = req.params.id;
-
-        // Check if user already shared this post today
         const [shares] = await connection.query(`
             SELECT id FROM user_points_log 
             WHERE user_id = ? AND action = 'SHARE_POST' AND reference_id = ? AND DATE(created_at) = CURDATE()
@@ -245,7 +227,6 @@ exports.sharePost = async (req, res) => {
 
 // ================= ADMIN APIs =================
 
-// POST /api/admin/feed
 exports.createPost = async (req, res) => {
     try {
         const authorId = req.user.id;
@@ -270,7 +251,6 @@ exports.createPost = async (req, res) => {
     }
 };
 
-// GET /api/admin/feed
 exports.getAdminFeed = async (req, res) => {
     try {
         const [posts] = await db.query(`
@@ -288,7 +268,6 @@ exports.getAdminFeed = async (req, res) => {
     }
 };
 
-// DELETE /api/admin/feed/:id
 exports.deletePost = async (req, res) => {
     try {
         await db.query(`DELETE FROM posts WHERE id = ?`, [req.params.id]);
@@ -299,7 +278,6 @@ exports.deletePost = async (req, res) => {
     }
 };
 
-// PATCH /api/admin/feed/:id/status
 exports.updatePostStatus = async (req, res) => {
     try {
         const { status } = req.body;
@@ -311,7 +289,6 @@ exports.updatePostStatus = async (req, res) => {
     }
 };
 
-// PUT /api/admin/feed/:id/ai-reply
 exports.toggleAiReply = async (req, res) => {
     try {
         const { id } = req.params;
@@ -323,7 +300,6 @@ exports.toggleAiReply = async (req, res) => {
     }
 };
 
-// GET /api/admin/feed/statsistics
 exports.getFeedStatistics = async (req, res) => {
     try {
         const [stats] = await db.query(`
@@ -350,7 +326,6 @@ exports.getFeedStatistics = async (req, res) => {
     }
 };
 
-// PUT /api/admin/feed/:id
 exports.updatePost = async (req, res) => {
     try {
         const { id } = req.params;

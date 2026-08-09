@@ -20,7 +20,6 @@ exports.createPromotion = async (req, res) => {
     const conn = await db.getConnection();
     try {
         await conn.beginTransaction();
-        // ĐÃ FIX: Lấy thêm is_active từ Frontend
         const { name, branch_id, target_tiers, discount_percent, discount_amount, free_shipping, gift_food_ids, buy_qty, get_food_id, is_active, reward_voucher_id } = req.body;
         
         const [result] = await conn.query(
@@ -47,7 +46,6 @@ exports.createPromotion = async (req, res) => {
     } catch (error) {
         await conn.rollback();
         console.error("LỖI SQL KHI TẠO MỚI:", error);
-        // ĐÃ FIX: Trả chính xác thông báo lỗi của MySQL về cho Frontend
         res.status(500).json({ message: `Lỗi Database: ${error.message}` });
     } finally {
         conn.release();
@@ -59,10 +57,7 @@ exports.updatePromotion = async (req, res) => {
     try {
         await conn.beginTransaction();
         const { id } = req.params;
-        // ĐÃ FIX: Lấy thêm is_active từ Frontend
         const { name, branch_id, target_tiers, discount_percent, discount_amount, free_shipping, gift_food_ids, buy_qty, get_food_id, is_active, reward_voucher_id } = req.body;
-
-        // ĐÃ FIX: Cập nhật thêm is_active
         await conn.query(
             `UPDATE member_promotions SET 
                 name=?, branch_id=?, 
@@ -89,7 +84,6 @@ exports.updatePromotion = async (req, res) => {
     } catch (error) {
         await conn.rollback();
         console.error("LỖI SQL KHI CẬP NHẬT:", error);
-        // ĐÃ FIX: Trả chính xác thông báo lỗi của MySQL về cho Frontend
         res.status(500).json({ message: `Lỗi Database: ${error.message}` });
     } finally {
         conn.release();

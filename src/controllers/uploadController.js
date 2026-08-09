@@ -1,6 +1,6 @@
 const admin = require('../config/firebase-admin');
 const bucket = admin.storage().bucket();
-const { v4: uuidv4 } = require('uuid'); // ensure uuid is installed, or we can just use Date.now()
+const { v4: uuidv4 } = require('uuid');
 
 const uploadImage = async (req, res) => {
     try {
@@ -25,7 +25,6 @@ const uploadImage = async (req, res) => {
         });
 
         blobStream.on('finish', async () => {
-            // Make the file publicly accessible
             await blob.makePublic();
             const publicUrl = `https://storage.googleapis.com/${bucket.name}/${blob.name}`;
             res.status(200).json({ success: true, url: publicUrl });

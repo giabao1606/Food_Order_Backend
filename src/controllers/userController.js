@@ -20,7 +20,6 @@ const getProfile = async (req, res) => {
     }
 };
 
-// Cập nhật thông tin hồ sơ (Hứng Text địa chỉ và Tọa độ ngầm từ TrackAsia/Map)
 const updateProfile = async (req, res) => {
     try {
         const userId = req.user.id;
@@ -107,11 +106,8 @@ const createStaff = async (req, res) => {
         if (!email || !password || !full_name || !role) {
             return res.status(400).json({ success: false, message: "Vui lòng điền đầy đủ thông tin bắt buộc" });
         }
-        // Kiểm tra xem email đã tồn tại chưa
         const [existingUser] = await db.query('SELECT id FROM users WHERE email = ?', [trimmedEmail]);
         if (existingUser.length > 0) return res.status(400).json({ success: false, message: "Email này đã tồn tại trong hệ thống!" });
-
-        // Mã hóa mật khẩu và Insert vào DB với quyền STAFF
         const salt = await bcrypt.genSalt(10);
         const hashedPassword = await bcrypt.hash(password, salt);
         let finalBranchId = null;
@@ -142,11 +138,7 @@ const verifyPhone = async (req, res) => {
 
         // Thực hiện giải mã và kiểm tra tính hợp lệ của token qua Firebase Admin
         const decodedToken = await admin.auth().verifyIdToken(firebaseToken);
-        
-        // Trích xuất số điện thoại đã được xác thực thành công (Định dạng quốc tế, ví dụ: +84...)
-        let phoneNumber = decodedToken.phone_number; 
-        
-        // Chuẩn hóa +84 thành số 0 (định dạng Việt Nam)
+        let phoneNumber = decodedToken.phone_number;         
         if (phoneNumber && phoneNumber.startsWith('+84')) {
             phoneNumber = '0' + phoneNumber.slice(3);
         }
@@ -154,8 +146,6 @@ const verifyPhone = async (req, res) => {
         if (!phoneNumber) {
             return res.status(400).json({ success: false, message: "Mã xác thực token không chứa số điện thoại." });
         }
-
-        // Cập nhật Số điện thoại thực tế từ Firebase và đổi trạng thái xác thực thành TRUE trong MySQL
         await db.query(
             'UPDATE users SET phone = ?, is_phone_verified = TRUE WHERE id = ?',
             [phoneNumber, userId]
@@ -183,7 +173,6 @@ const updateUserAdmin = async (req, res) => {
             finalBranchId = branch_id;
         }
 
-        // Nếu admin có nhập mật khẩu mới thì cập nhật cả mật khẩu
         if (password && password.trim() !== '') {
             const salt = await bcrypt.genSalt(10);
             const hashedPassword = await bcrypt.hash(password, salt);
@@ -192,7 +181,6 @@ const updateUserAdmin = async (req, res) => {
                 [full_name, role.toUpperCase(), finalBranchId, hashedPassword, id]
             );
         } else {
-            // Nếu bỏ trống mật khẩu thì giữ nguyên mật khẩu cũ, không update trường password_hash
             await db.query(
                 'UPDATE users SET full_name = ?, role = ?, branch_id = ? WHERE id = ?',
                 [full_name, role.toUpperCase(), finalBranchId, id]

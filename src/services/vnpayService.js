@@ -4,7 +4,6 @@ const crypto = require('crypto');
 const moment = require('moment');
 
 const refundVNPay = async (orderId, amount, transDate, transactionType = '02') => {
-    // Thông tin cấu hình (lấy từ .env)
     const tmnCode = process.env.VNP_TMNCODE;
     const secretKey = process.env.VNP_HASHSECRET;
     

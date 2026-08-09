@@ -72,14 +72,10 @@ exports.createTransaction = async (req, res) => {
             for (let item of details) {
                 const { ingredient_id, quantity, unit_price } = item;
                 if (!ingredient_id || quantity <= 0) continue;
-
-                // Lưu vào chi tiết phiếu
                 await connection.query(
                     'INSERT INTO stock_transaction_details (transaction_id, ingredient_id, quantity, unit_price) VALUES (?, ?, ?, ?)',
                     [transactionId, ingredient_id, quantity, unit_price || 0]
                 );
-
-                // Cộng/Trừ tồn kho chính
                 const [existingInv] = await connection.query(
                     'SELECT stock_quantity FROM branch_inventory WHERE branch_id = ? AND ingredient_id = ? FOR UPDATE',
                     [branch_id, ingredient_id]
@@ -101,20 +97,15 @@ exports.createTransaction = async (req, res) => {
                     
                     if (boms.length > 0) {
                         for (let bom of boms) {
-                            // Tính toán lượng hao hụt: Số lượng nhập * Định mức 1 đơn vị
                             const rawDeductionQty = Number(quantity) * Number(bom.quantity_required);
 
                             const [rawInv] = await connection.query('SELECT stock_quantity FROM branch_inventory WHERE branch_id = ? AND ingredient_id = ? FOR UPDATE', [branch_id, bom.raw_ingredient_id]);
 
                             if (rawInv.length > 0) {
-                                // Trừ thẳng vào nguyên liệu thô
                                 await connection.query('UPDATE branch_inventory SET stock_quantity = stock_quantity - ? WHERE branch_id = ? AND ingredient_id = ?', [rawDeductionQty, branch_id, bom.raw_ingredient_id]);
                             } else {
-                                // Kho rỗng nhưng bếp vẫn khai báo nấu thành công -> Trừ âm kho để Cảnh báo Quản lý
                                 await connection.query('INSERT INTO branch_inventory (branch_id, ingredient_id, stock_quantity, min_stock_level) VALUES (?, ?, ?, 0)', [branch_id, bom.raw_ingredient_id, -rawDeductionQty]);
                             }
-
-                            // Nếu nguyên liệu thô bị tụt về 0, kích hoạt tự động khóa các món liên quan trên Menu
                             await checkAndDisableOutOfStockFoods(connection, branch_id, bom.raw_ingredient_id);
                         }
                     }

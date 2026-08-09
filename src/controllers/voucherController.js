@@ -185,11 +185,7 @@ const claimVoucher = async (req, res) => {
             }
             await conn.query('UPDATE users SET reward_points = reward_points - ? WHERE id = ?', [voucher.required_points, userId]);
         }
-
-        // Lưu vào ví user
         await conn.query('INSERT INTO user_vouchers (user_id, voucher_id, is_used) VALUES (?, ?, FALSE)', [userId, voucher_id]);
-
-        // Giảm số lượng voucher
         if (voucher.quantity !== null) {
             await conn.query('UPDATE vouchers SET quantity = quantity - 1 WHERE id = ?', [voucher_id]);
         }
@@ -233,7 +229,6 @@ const applyVoucher = async (req, res) => {
             return res.status(400).json({ success: false, message: "Vui lòng cung cấp mã giảm giá và tổng giá trị đơn hàng!" });
         }
 
-        // BẢO MẬT: Chỉ lấy Voucher nếu khách hàng ĐÃ LƯU vào ví và CHƯA SỬ DỤNG
         const [vouchers] = await db.query(`
             SELECT v.*, uv.id as user_voucher_id 
             FROM vouchers v
@@ -259,14 +254,11 @@ const applyVoucher = async (req, res) => {
             });
         }
 
-        let discountValue = 0;
-        
+        let discountValue = 0;        
         if (voucher.discount_type === 'PERCENT') {
-
         discountValue =
             Number(total_order_value) *
             Number(voucher.discount_value) / 100;
-
         if (
             voucher.max_discount_amount &&
             discountValue > Number(voucher.max_discount_amount)
@@ -314,7 +306,6 @@ const applyVoucher = async (req, res) => {
 
 const getCompensationVouchers = async (req, res) => {
     try {
-        // Chỉ lấy các voucher còn hạn, đang active và được đánh dấu là voucher đền bù
         const [vouchers] = await db.query(
             `SELECT * FROM vouchers 
              WHERE is_active = TRUE 
