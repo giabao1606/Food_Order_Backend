@@ -117,6 +117,4 @@ startCampaignCron();
 
 server.listen(PORT, () => {
     console.log(`🚀 Server đang chạy tại cổng http://localhost:${PORT}`);
-    startAnalyticsCron();
-    startOrderCron();
 });
