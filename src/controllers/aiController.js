@@ -123,7 +123,7 @@ exports.chatWithAI = async (req, res) => {
         const messages = [
             { role: 'system', content: systemPrompt }
         ];
-        (chatHistory || []).slice(-6).forEach(msg => {
+        (chatHistory || []).slice(-4).forEach(msg => {
             messages.push({
                 role: msg.role === 'user' ? 'user' : 'assistant',
                 content: msg.content
@@ -747,7 +747,7 @@ exports.chatAction = async (req, res) => {
             const [uRes] = await db.query('SELECT full_name, phone, address FROM users WHERE id = ?', [userId]);
             if (uRes.length > 0) {
                 const u = uRes[0];
-                userInfoStr = `Đã đăng nhập (ID:${userId}). Tên: ${u.full_name || 'chưa có'}, SĐT: ${u.phone || 'chưa có'}, Địa chỉ: ${u.address || 'chưa có'}. HÃY ưu tiên lấy thông tin này gán vào đơn.`;
+                userInfoStr = `Đã đăng nhập (ID:${userId}). Tên: ${u.full_name || 'chưa có'}, SĐT: ${u.phone || 'chưa có'}, Địa chỉ: ${u.address || 'chưa có'}.`;
             }
         }
         const [settings] = await db.query('SELECT is_active, system_prompt FROM ai_settings WHERE id = 1');
@@ -765,82 +765,42 @@ exports.chatAction = async (req, res) => {
 
         const menu = await getMenuForChat();
         const branches = await getBranchesForChat();
+        
         const menuText = menu.map(f => {
-            let line = `• [ID:${f.id}] ${f.name} (${f.category}) — Giá gốc: ${parseInt(f.price).toLocaleString()}đ`;
-            if (f.sizes && f.sizes.length > 0) {
-                const sizeStr = f.sizes.map(s => `${s.name} (+${parseInt(s.price_add).toLocaleString()}đ)`).join(', ');
-                line += `\n   📐 Size: ${sizeStr}`;
-            }
-            if (f.toppings && f.toppings.length > 0) {
-                const topStr = f.toppings.map(t => `${t.name} (+${parseInt(t.price).toLocaleString()}đ)`).join(', ');
-                line += `\n   🍴 Ăn kèm: ${topStr}`;
-            }
+            let line = `[ID:${f.id}]${f.name}(${f.price}đ)`;
+            if (f.sizes && f.sizes.length > 0) line += ` sz:${f.sizes.map(s => `${s.name}(+${s.price_add})`).join(',')}`;
+            if (f.toppings && f.toppings.length > 0) line += ` top:${f.toppings.map(t => `${t.name}(+${t.price})`).join(',')}`;
             return line;
         }).join('\n');
+        
         const branchText = branches.map(b => `ID:${b.id}|${b.name}|${b.address}`).join('\n');
 
-        const systemPrompt = `${aiSetting.system_prompt || 'Bạn là Trợ lý AI của nhà hàng.'}
-
-            BẠN CÓ KHẢ NĂNG:
-            1. Đặt món (ORDER): thu thập món, số lượng, size (nếu có), ăn kèm/topping (nếu có), ghi chú, hình thức (PICKUP=tại quầy/DELIVERY=giao về). Nếu DELIVERY thì BẮT BUỘC hỏi địa chỉ giao hàng và lưu vào "address".
-            2. Đặt bàn (RESERVATION): thu thập ngày giờ, số khách, tên, SĐT, ghi chú. Sau đó hỏi có muốn đặt món trước không.
-
-            TRẠNG THÁI HIỆN TẠI: "${stage}"
-            orderDraft hiện tại: ${JSON.stringify(orderDraft)}
-            reservationDraft hiện tại: ${JSON.stringify(reservationDraft)}
-
-            THỰC ĐƠN (mỗi món gạch đầu dòng kèm size và ăn kèm):
-            ${menuText}
-
-            CHI NHÁNH:
-            ${branchText}
-
-            USER: ${userInfoStr}
-
-            PHẢI trả về JSON hợp lệ (không markdown):
-            {
-            "reply": "Tin nhắn tiếng Việt thân thiện với emoji",
-            "stateUpdate": {
-                "stage": "IDLE|ORDER_COLLECTING|ORDER_CONFIRMING|RESERVATION_COLLECTING|RESERVATION_CONFIRMING",
-                "orderDraft": {
-                "items": [
-                    {"food_id":999,"name":"Tên món A","price":50000,"quantity":1,"size":"Size lớn","size_id":10,"size_price_add":20000,"toppings_selected":[{"name":"Topping B","price":5000,"quantity":1}],"note":"ít cay"}
-                ],
-                "note":"", "order_type":"PICKUP|DELIVERY", "branch_id":1, "address":"", "customer_name":"", "phone":""
-                },
-                "reservationDraft": { "date_time":"ISO string", "guests":2, "customer_name":"", "phone":"", "note":"", "branch_id":1, "pre_order_items":[] }
-            },
-            "action": "NONE|REQUEST_LOGIN|SHOW_DATETIME_PICKER|CONFIRM_ORDER|CONFIRM_RESERVATION",
-            "readyToExecute": false
-            }
-
-            QUY TẮC:
-            - NẾU LÀ ĐẶT MÓN ĂN: (1) Món ăn, số lượng, size, topping -> (2) Hình thức nhận hàng (Giao hàng/Nhận tại quầy) -> (3) Liệt kê và yêu cầu chọn Chi nhánh -> (4) Xác nhận lại tổng đơn. Không hỏi chi nhánh trước khi khách chọn món.
-            - NẾU LÀ ĐẶT BÀN: (1) Thời gian, số khách -> (2) Liệt kê và yêu cầu chọn Chi nhánh -> (3) Hỏi khách có muốn đặt trước món ăn không -> (4) Xác nhận tổng thể.
-            - Quy tắc lấy chi nhánh (Không được rút gọn hay bỏ qua): Mỗi khi chọn chi nhánh, không chỉ hỏi "Bạn muốn chọn chi nhánh nào" mà thiếu danh sách: 
-                "Chúng tôi có các chi nhánh sau:
-                ${branchText}
-                Bạn muốn phục vụ tại chi nhánh nào ạ?"
-            - TUYỆT ĐỐI lấy giá gốc (price), giá size (size_price_add) và giá ăn kèm từ THỰC ĐƠN. Không được bịa giá hay tự tính sai.
-            - Tự động điền orderDraft/reservationDraft với thông tin USER (Tên, SĐT, Địa chỉ). Nếu là giao hàng (DELIVERY), HỎI LẠI khách xem có muốn giao đến địa chỉ hiện tại không. NẾU LÀ ĐẶT BÀN HOẶC NHẬN TẠI QUẦY: TUYỆT ĐỐI KHÔNG HỎI địa chỉ hay giao hàng hay phương thức nhận hàng.
-            - BẤT KỂ là giao hàng (DELIVERY), lấy tại quầy (PICKUP) hay đặt bàn (RESERVATION): BẮT BUỘC liệt kê danh sách chi nhánh và hỏi khách muốn phục vụ từ chi nhánh nào, sau đó lưu ID vào "branch_id".
-            - CHÚ Ý: "date_time" trong reservationDraft BẮT BUỘC phải là chuẩn ISO 8601 (VD: 2026-07-21T15:30). TUYỆT ĐỐI KHÔNG DÙNG ĐỊNH DẠNG TEXT (VD: 15:30 Thứ Ba...).
-            - Khi khách chọn món có size/ăn kèm: hiển thị danh sách các option theo gạch đầu dòng, hỏi khách muốn chọn gì không (không bắt buộc).
-            - "size_id" lấy từ ID size trong thực đơn. "toppings_selected" là mảng object {name, price, quantity} — KHÔNG phải mảng string.
-            - Giá thực tế mỗi món = price + size_price_add + tổng(toppings_selected.price * quantity). Khi confirm đơn, liệt kê lại chi tiết: [Tên món] ([Giá gốc] + [Giá size] + [Giá ăn kèm]) x [Số lượng] = [Thành tiền].
-            - readyToExecute=true CHỈ KHI khách XÁC NHẬN rõ ràng ("ok","đúng","xác nhận","đặt đi") VÀ đủ thông tin (kể cả chi nhánh).
-            - Chưa đăng nhập muốn đặt: action="REQUEST_LOGIN", readyToExecute=false.
-            - Cần chọn thời gian đặt bàn: action="SHOW_DATETIME_PICKER".
-            - Hỏi từng bước, không hỏi dồn.
-            - Luôn liệt kê lại đơn hàng chi tiết (tên, size, ăn kèm, số lượng, đơn giá, tổng) trước khi readyToExecute=true.
-            - Nếu muốn sửa đơn: cập nhật orderDraft/reservationDraft phù hợp.`;
+        const systemPrompt = `[SYS] Role: AI Restaurant. State:"${stage}". User:${userInfoStr}.
+orderDraft:${JSON.stringify(orderDraft)}
+resDraft:${JSON.stringify(reservationDraft)}
+MENU:\n${menuText}
+BRANCH:\n${branchText}
+RULES:
+1. ORDER: get item,qty,size,topping,note,type(PICKUP/DELIVERY). If DELIVERY get address.
+2. RESERVATION: get datetime,guests,name,phone.
+OUTPUT JSON ONLY:
+{
+  "reply": "friendly VN msg",
+  "stateUpdate": {
+    "stage": "IDLE|ORDER_COLLECTING|ORDER_CONFIRMING|RESERVATION_COLLECTING|RESERVATION_CONFIRMING",
+    "orderDraft": {"items":[{"food_id":1,"size_name":"","toppings":[{"name":"T1","price":0,"quantity":1}],"quantity":1,"note":""}],"order_type":"DELIVERY","address":""},
+    "reservationDraft": {"reservation_date":"YYYY-MM-DD HH:mm:ss","guest_count":2,"customer_name":"","customer_phone":"","note":""}
+  },
+  "action": "NONE|REQUEST_LOGIN|SHOW_DATETIME_PICKER|CONFIRM_ORDER|CONFIRM_RESERVATION",
+  "readyToExecute": false
+}`;
 
         const userMsg = selectedDateTime
             ? (message ? `${message} (Khách chọn thời gian: ${selectedDateTime})` : `Thời gian đặt bàn: ${selectedDateTime}`)
             : message;
 
         const messages = [{ role: 'system', content: systemPrompt }];
-        (chatHistory || []).slice(-6).forEach(msg => {
+        (chatHistory || []).slice(-4).forEach(msg => {
             messages.push({ role: msg.role === 'user' ? 'user' : 'assistant', content: msg.content });
         });
         messages.push({ role: 'user', content: userMsg });
