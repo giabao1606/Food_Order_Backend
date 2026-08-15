@@ -136,7 +136,7 @@ exports.chatWithAI = async (req, res) => {
         }
 
         const groqRes = await axios.post('https://api.groq.com/openai/v1/chat/completions', {
-            model: 'llama-3.3-70b-versatile',
+            model: 'openai/gpt-oss-120b',
             messages: messages,
             temperature: 0.7,
             max_tokens: 500
@@ -212,7 +212,7 @@ exports.getSmartRecommendations = async (req, res) => {
             if (!groqKey) throw new Error("Chưa cấu hình GROQ_API_KEY");
 
             const groqRes = await axios.post('https://api.groq.com/openai/v1/chat/completions', {
-                model: 'llama-3.3-70b-versatile',
+                model: 'openai/gpt-oss-120b',
                 messages: [{ role: 'user', content: prompt }],
                 temperature: 0.7,
                 max_tokens: 500
