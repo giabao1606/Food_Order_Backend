@@ -21,10 +21,11 @@ Chỉ trả về JSON, không kèm thẻ markdown.`;
         if (!groqKey) throw new Error("Chưa cấu hình GROQ_API_KEY");
 
         const groqRes = await axios.post('https://api.groq.com/openai/v1/chat/completions', {
-            model: 'openai/gpt-oss-120b',
+            model: 'llama-3.1-8b-instant',
             messages: [{ role: 'user', content: prompt }],
             temperature: 0.1,
-            max_tokens: 50
+            max_tokens: 50,
+            response_format: { type: 'json_object' }
         }, {
             headers: {
                 'Authorization': `Bearer ${groqKey}`,
