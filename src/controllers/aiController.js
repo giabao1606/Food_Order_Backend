@@ -123,7 +123,7 @@ exports.chatWithAI = async (req, res) => {
         const messages = [
             { role: 'system', content: systemPrompt }
         ];
-        (chatHistory || []).forEach(msg => {
+        (chatHistory || []).slice(-6).forEach(msg => {
             messages.push({
                 role: msg.role === 'user' ? 'user' : 'assistant',
                 content: msg.content
@@ -840,7 +840,7 @@ exports.chatAction = async (req, res) => {
             : message;
 
         const messages = [{ role: 'system', content: systemPrompt }];
-        (chatHistory || []).forEach(msg => {
+        (chatHistory || []).slice(-6).forEach(msg => {
             messages.push({ role: msg.role === 'user' ? 'user' : 'assistant', content: msg.content });
         });
         messages.push({ role: 'user', content: userMsg });
