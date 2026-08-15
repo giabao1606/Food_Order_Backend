@@ -21,7 +21,7 @@ Chỉ trả về JSON, không kèm thẻ markdown.`;
         if (!groqKey) throw new Error("Chưa cấu hình GROQ_API_KEY");
 
         const groqRes = await axios.post('https://api.groq.com/openai/v1/chat/completions', {
-            model: 'llama-3.3-70b-versatile',
+            model: 'openai/gpt-oss-120b',
             messages: [{ role: 'user', content: prompt }],
             temperature: 0.1,
             max_tokens: 50
@@ -248,7 +248,7 @@ exports.getSmartRecommendations = async (req, res) => {
                 return res.json({ success: true, data: [] });
             }
         } catch (apiError) {
-            console.error('Lỗi gọi OpenRouter API, trả về danh sách fallback:', apiError.message);
+            console.error('Lỗi gọi Groq API, trả về danh sách fallback:', apiError.message);
             const [fallbackFoods] = await db.query(`SELECT id, name, base_price as price, image_url, description FROM foods WHERE is_active_global = 'Available' ORDER BY RAND() LIMIT 3`);
             const fallbackData = fallbackFoods.map(f => ({
                 ...f,
@@ -845,7 +845,7 @@ exports.chatAction = async (req, res) => {
         messages.push({ role: 'user', content: userMsg });
 
         const groqRes = await axios.post('https://api.groq.com/openai/v1/chat/completions', {
-            model: 'llama-3.3-70b-versatile',
+            model: 'openai/gpt-oss-120b',
             messages,
             temperature: 0.35,
             max_tokens: 800,
