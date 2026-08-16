@@ -214,7 +214,8 @@ const dailyCheckin = async (req, res) => {
                 UPDATE users SET reward_points = reward_points + ? WHERE id = ?`,
                 [pointPerCheckin, userId]);
             await connection.commit();
-            res.status(200).json({ success: true, message: `Check-in thành công! Bạn nhận được ${pointPerCheckin} điểm thưởng.` });
+            res.status(200).json({ success: true, message: `Check-in thành công! Bạn nhận được ${pointPerCheckin} điểm thưởng.`,
+             points_earned: pointPerCheckin });
         }
         catch(error){
             console.error("Lỗi khi checkin:", error);
