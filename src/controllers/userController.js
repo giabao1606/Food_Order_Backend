@@ -201,18 +201,18 @@ const dailyCheckin = async (req, res) => {
         try{
             await connection.beginTransaction();
             const [checklog]= await connection.query(`
-                SELECT id FROM user_points_log WHERE user_id = ? AND type = 'DAILY_CHECKIN' AND DATE(created_at) = CURDATE()`
+                SELECT id FROM user_points_log WHERE user_id = ? AND action = 'DAILY_CHECKIN' AND DATE(created_at) = CURDATE()`
                 , [userId]);
             if(checklog.length > 0){
                 await connection.rollback();
                 return res.status(400).json({ success: false, message: "Bạn đã check-in hôm nay rồi!" });
             }
             await connection.query(`
-                INSERT INTO user_points_log (user_id, type, points_earned, created_at) VALUES (?, 'DAILY_CHECKIN', ?, NOW())`
+                INSERT INTO user_points_log (user_id, action, points_earned, created_at) VALUES (?, 'DAILY_CHECKIN', ?, NOW())`
                 , [userId, pointPerCheckin]);
             await connection.query(`
                 UPDATE users SET reward_points = reward_points + ? WHERE id = ?`,
-                [pontPerCheckin, userId]);
+                [pointPerCheckin, userId]);
             await connection.commit();
             res.status(200).json({ success: true, message: `Check-in thành công! Bạn nhận được ${pointPerCheckin} điểm thưởng.` });
         }
