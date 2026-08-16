@@ -13,7 +13,7 @@ const awardPoints = async (userId, action, pointsToAward, referenceType, referen
         SELECT IFNULL(SUM(points_earned), 0) as total_today 
         FROM user_points_log 
         WHERE user_id = ? 
-        AND action IN ('LIKE_POST', 'COMMENT_POST', 'SHARE_POST')
+        AND action IN ('LIKE_POST', 'COMMENT_POST', 'SHARE_POST', 'DAILY_CHECKIN')
         AND DATE(created_at) = CURDATE()
     `, [userId]);
 
