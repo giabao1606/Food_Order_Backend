@@ -11,9 +11,14 @@ const getProfile = async (req, res) => {
                     address, latitude, longitude, is_active, created_at 
               FROM users WHERE id = ?`, 
              [userId]
-        );        
+        );
+        const [checkinLog] = await db.query(
+            `SELECT id FROM user_points_log WHERE user_id = ? AND action = 'DAILY_CHECKIN' AND DATE(created_at) = CURDATE()`,
+            [userId]
+        );
+        const hasCheckedInToday = checkinLog.length > 0;     
         if (users.length === 0) return res.status(404).json({ success: false, message: "Không tìm thấy thông tin tài khoản." });        
-        res.status(200).json({ success: true, user: users[0] });
+        res.status(200).json({ success: true, user: users[0], has_checked_in_today: hasCheckedInToday });
     } catch (error) {
         console.error("Lỗi lấy profile:", error);
         res.status(500).json({ success: false, message: "Lỗi hệ thống khi tải thông tin" });
