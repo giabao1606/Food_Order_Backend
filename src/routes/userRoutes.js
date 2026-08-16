@@ -7,6 +7,7 @@ const userController = require('../controllers/userController');
 router.get('/profile', verifyToken, userController.getProfile);
 router.put('/profile', verifyToken, userController.updateProfile);
 router.post('/verify-phone', verifyToken, userController.verifyPhone);
+router.post('/daily-checkin', verifyToken, userController.dailyCheckin);
 // Admin / Manager theo dõi và khóa tài khoản khách hàng gian lận
 router.get('/admin/all', verifyAdminOrManager, userController.getAllUsers);
 router.put('/admin/status/:id', verifyAdminOrManager, userController.updateUserStatus);

@@ -776,24 +776,24 @@ exports.chatAction = async (req, res) => {
         const branchText = branches.map(b => `ID:${b.id}|${b.name}|${b.address}`).join('\n');
 
         const systemPrompt = `[SYS] Role: AI Restaurant. State:"${stage}". User:${userInfoStr}.
-orderDraft:${JSON.stringify(orderDraft)}
-resDraft:${JSON.stringify(reservationDraft)}
-MENU:\n${menuText}
-BRANCH:\n${branchText}
-RULES:
-1. ORDER: get item,qty,size,topping,note,type(PICKUP/DELIVERY). If DELIVERY get address.
-2. RESERVATION: get datetime,guests,name,phone.
-OUTPUT JSON ONLY:
-{
-  "reply": "friendly VN msg",
-  "stateUpdate": {
-    "stage": "IDLE|ORDER_COLLECTING|ORDER_CONFIRMING|RESERVATION_COLLECTING|RESERVATION_CONFIRMING",
-    "orderDraft": {"items":[{"food_id":1,"size_name":"","toppings":[{"name":"T1","price":0,"quantity":1}],"quantity":1,"note":""}],"order_type":"DELIVERY","address":""},
-    "reservationDraft": {"reservation_date":"YYYY-MM-DD HH:mm:ss","guest_count":2,"customer_name":"","customer_phone":"","note":""}
-  },
-  "action": "NONE|REQUEST_LOGIN|SHOW_DATETIME_PICKER|CONFIRM_ORDER|CONFIRM_RESERVATION",
-  "readyToExecute": false
-}`;
+            orderDraft:${JSON.stringify(orderDraft)}
+            resDraft:${JSON.stringify(reservationDraft)}
+            MENU:\n${menuText}
+            BRANCH:\n${branchText}
+            RULES:
+            1. ORDER: get item,qty,size,topping,note,type(PICKUP/DELIVERY). If DELIVERY get address.
+            2. RESERVATION: get datetime,guests,name,phone.
+            OUTPUT JSON ONLY:
+            {
+            "reply": "friendly VN msg",
+            "stateUpdate": {
+                "stage": "IDLE|ORDER_COLLECTING|ORDER_CONFIRMING|RESERVATION_COLLECTING|RESERVATION_CONFIRMING",
+                "orderDraft": {"items":[{"food_id":1,"size_name":"","toppings":[{"name":"T1","price":0,"quantity":1}],"quantity":1,"note":""}],"order_type":"DELIVERY","address":""},
+                "reservationDraft": {"reservation_date":"YYYY-MM-DD HH:mm:ss","guest_count":2,"customer_name":"","customer_phone":"","note":""}
+            },
+            "action": "NONE|REQUEST_LOGIN|SHOW_DATETIME_PICKER|CONFIRM_ORDER|CONFIRM_RESERVATION",
+            "readyToExecute": false
+            }`;
 
         const userMsg = selectedDateTime
             ? (message ? `${message} (Khách chọn thời gian: ${selectedDateTime})` : `Thời gian đặt bàn: ${selectedDateTime}`)
