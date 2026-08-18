@@ -4,10 +4,11 @@ const { verifyAdminOrManager } = require('../middlewares/authMiddleware');
 const categoryController = require('../controllers/categoryController');
 
 // Khách hàng xem danh mục (Public)
-router.get('/', categoryController.getAllCategories);
 router.get('/:id', categoryController.getCategoryById);
+router.get('/active', categoryController.getActiveCategories);
 
-// Admin / Manager quản lý danh mục
+// Admin quản lý danh mục
+router.get('/', verifyAdminOrManager, categoryController.getAllCategories);
 router.post('/create', verifyAdminOrManager, categoryController.createCategory);
 router.put('/update/:id', verifyAdminOrManager, categoryController.updateCategory);
 router.delete('/delete/:id', verifyAdminOrManager, categoryController.deleteCategory);

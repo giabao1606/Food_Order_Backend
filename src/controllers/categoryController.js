@@ -9,6 +9,16 @@ exports.getAllCategories = async (req, res) => {
     }
 };
 
+exports.getActiveCategories = async (req, res) => {
+    try {
+        const [categories] = await db.query('SELECT * FROM categories WHERE status = 1 ORDER BY id DESC');
+        res.status(200).json(categories);
+    } catch (error) {
+        res.status(500).json({ message: "Lỗi server" });
+    }
+};
+
+
 exports.createCategory = async (req, res) => {
     try {
         const { name, status } = req.body;
