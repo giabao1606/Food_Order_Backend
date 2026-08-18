@@ -4,8 +4,9 @@ const { verifyAdminOrManager } = require('../middlewares/authMiddleware');
 const categoryController = require('../controllers/categoryController');
 
 // Khách hàng xem danh mục (Public)
-router.get('/:id', categoryController.getCategoryById);
 router.get('/active', categoryController.getActiveCategories);
+router.get('/:id', categoryController.getCategoryById);
+
 
 // Admin quản lý danh mục
 router.get('/', verifyAdminOrManager, categoryController.getAllCategories);
